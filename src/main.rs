@@ -29,7 +29,8 @@ Usage: duh [-a] [-r] [-y] [hint...]
 Environment:
   DUH_API_KEY     API key (OPENAI_API_KEY also works with the default URL)
   DUH_BASE_URL    default: https://api.openai.com/v1
-  DUH_MODEL       default: gpt-6-luna";
+  DUH_MODEL       default: gpt-6-luna
+  DUH_TIMEOUT     seconds to wait for a reply (default: 90)";
 
 const SYSTEM: &str = "You fix shell commands typed into the fish shell. \
 Reply with only a JSON object: {\"command\": \"...\", \"why\": \"...\"}. \
@@ -119,9 +120,23 @@ fn ask(user: &str) -> Result<String, String> {
         return Err("no API key. Run: set -Ux DUH_API_KEY <your key>".into());
     }
 
+    let secs: u64 = match env_nonempty("DUH_TIMEOUT") {
+        Some(v) => v
+            .trim()
+            .parse()
+            .map_err(|_| "DUH_TIMEOUT must be a whole number of seconds")?,
+        None => 90,
+    };
+    let explain = |e: ureq::Error| match e {
+        ureq::Error::Timeout(_) => {
+            format!("no reply after {secs}s. To wait longer: set -Ux DUH_TIMEOUT <seconds>")
+        }
+        e => format!("request failed: {e}"),
+    };
+
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
-        .timeout_global(Some(Duration::from_secs(90)))
+        .timeout_global(Some(Duration::from_secs(secs)))
         .build()
         .into();
     let mut req = agent.post(format!("{base}/chat/completions"));
@@ -136,13 +151,13 @@ fn ask(user: &str) -> Result<String, String> {
                 {"role": "user", "content": user},
             ],
         }))
-        .map_err(|e| format!("request failed: {e}"))?;
+        .map_err(explain)?;
 
     let status = res.status();
     let body = res
         .body_mut()
         .read_to_string()
-        .map_err(|e| format!("could not read response: {e}"))?;
+        .map_err(explain)?;
     if !status.is_success() {
         return Err(format!("API returned {status}: {}", context::head(&body, 500)));
     }

@@ -5,8 +5,8 @@ Fixes your last command using any OpenAI-compatible API. For fish on Arch Linux.
 ## Install
 
 ```fish
-sudo pacman -S --needed rust base-devel   # skip "rust" if you use rustup
-tar -xzf duh.tar.gz && cd duh
+sudo pacman -S --needed git rust base-devel   # skip "rust" if you use rustup
+git clone https://github.com/bomzhik228cco/duh && cd duh
 cargo install --path .
 fish_add_path ~/.cargo/bin
 mkdir -p ~/.config/fish/functions
@@ -43,6 +43,7 @@ Inside tmux, `duh` reads the error from the screen, so `-r` isn't needed.
 |----------------|-----------------------------|
 | `DUH_BASE_URL` | `https://api.openai.com/v1` |
 | `DUH_MODEL`    | `gpt-6-luna`                |
+| `DUH_TIMEOUT`  | `90` (seconds) |
 | `DUH_API_KEY`  | falls back to `OPENAI_API_KEY` on the default URL only |
 
 Local Ollama, no key needed:
